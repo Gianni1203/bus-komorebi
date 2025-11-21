@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>公車微旅 Bus Komorebi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/lucide.min.js"></script>
+    <style>
+        /* 自定義字體與顏色變數 */
+        :root {
+            --bg-color: #FDFCF8; /* 米白 */
+            --card-bg: #F4F1EA; /* 亞麻灰 */
+            --primary: #8DA399; /* 鼠尾草綠 */
+            --secondary: #D8C3C3; /* 藕粉色 */
+            --text-main: #5F5F5F; /* 深灰 */
+            --text-light: #9A9A9A; /* 淺灰 */
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Zen Maru Gothic', sans-serif; /* 圓體字，更有療癒感 */
+        }
+
+        /* 自定義淡入動畫 */
+        .fade-in {
+            animation: fadeIn 0.8s ease-out forwards;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        @keyframes fadeIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 隱藏滾動條但保持功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 按鈕點擊效果 */
+        .btn-press:active {
+            transform: scale(0.98);
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden">
+
+    <!-- 背景裝飾圓形 -->
+    <div class="absolute top-[-10%] right-[-10%] w-64 h-64 rounded-full bg-[#8DA399] opacity-10 blur-3xl"></div>
+    <div class="absolute bottom-[-10%] left-[-10%] w-80 h-80 rounded-full bg-[#D8C3C3] opacity-10 blur-3xl"></div>
+
+    <!-- 主要內容容器 -->
+    <main class="w-full max-w-md z-10 fade-in" style="animation-delay: 0.1s;">
+        
+        <!-- 標題區 -->
+        <header class="text-center mb-8">
+            <div class="inline-block p-3 rounded-full bg-[#F4F1EA] mb-3 shadow-sm text-[#8DA399]">
+                <i data-lucide="bus" class="w-8 h-8"></i>
+            </div>
+            <h1 class="text-2xl font-bold tracking-widest text-[#5F5F5F]">日常のバス</h1>
+            <p class="text-sm text-[#9A9A9A] mt-1">享受等待的片刻寧靜</p>
+        </header>
+
+        <!-- 輸入與定位區塊 -->
+        <section class="glass-card rounded-3xl p-6 shadow-lg mb-6 transition-all duration-300">
+            <div class="space-y-4">
+                <!-- 目的地輸入 -->
+                <div class="relative">
+                    <label class="block text-xs font-bold text-[#9A9A9A] mb-1 ml-2">前往何處？</label>
+                    <div class="flex items-center bg-white rounded-2xl px-4 py-3 shadow-sm border border-gray-100 focus-within:border-[#8DA399] transition-colors">
+                        <i data-lucide="map-pin" class="w-5 h-5 text-[#D8C3C3] mr-3"></i>
+                        <input type="text" id="destinationInput" placeholder="例如：台北車站、美術館..." 
+                               class="w-full bg-transparent outline-none text-[#5F5F5F] placeholder-gray-300">
+                    </div>
+                </div>
+
+                <!-- 定位按鈕 -->
+                <button onclick="findLocationAndBus()" id="searchBtn"
+                        class="w-full bg-[#8DA399] hover:bg-[#7A8F85] text-white font-bold py-4 rounded-2xl shadow-md btn-press transition-all duration-300 flex items-center justify-center gap-2">
+                    <span>定位並尋找班次</span>
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- 狀態顯示 -->
+            <div id="statusMsg" class="text-center mt-4 text-sm text-[#9A9A9A] hidden">
+                <span class="animate-pulse">正在接收風裡的訊息...</span>
+            </div>
+        </section>
+
+        <!-- 結果列表區塊 -->
+        <section id="resultSection" class="hidden fade-in">
+            <div class="flex justify-between items-end mb-4 px-2">
+                <div>
+                    <p class="text-xs text-[#9A9A9A]">目前位置</p>
+                    <p id="currentLocationText" class="font-bold text-[#5F5F5F]">定位中...</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs text-[#9A9A9A]">目的地</p>
+                    <p id="destText" class="font-bold text-[#8DA399]">-</p>
+                </div>
+            </div>
+
+            <!-- 時間軸/班次列表 -->
+            <div class="space-y-3 h-80 overflow-y-auto no-scrollbar pr-1 pb-10" id="busList">
+                <!-- JS 將會插入班次卡片 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="absolute bottom-4 text-[10px] text-gray-300">
+        Design with <span class="text-[#D8C3C3]">❤</span> on GitHub
+    </footer>
+
+    <script>
+        // 初始化圖標
+        lucide.createIcons();
+
+        // 模擬公車路線資料庫 (因為沒有後端 API，這邊用模擬資料展示功能)
+        const mockRoutes = ['307 路線', '265 區間車', '651 路線', '藍 31', '綠 10'];
+        
+        async function findLocationAndBus() {
+            const destInput = document.getElementById('destinationInput').value;
+            const btn = document.getElementById('searchBtn');
+            const status = document.getElementById('statusMsg');
+            const resultSection = document.getElementById('resultSection');
+            
+            if (!destInput.trim()) {
+                alert("請輸入一個目的地，讓風帶你過去...");
+                return;
+            }
+
+            // UI 狀態切換
+            btn.disabled = true;
+            btn.classList.add('opacity-70');
+            status.classList.remove('hidden');
+            status.innerHTML = '<span class="animate-pulse">正在確認您的位置...</span>';
+            resultSection.classList.add('hidden');
+
+            // 1. 取得地理位置
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        showBusData(position.coords.latitude, position.coords.longitude, destInput);
+                    },
+                    (error) => {
+                        handleLocError(error);
+                        // 即使失敗也顯示模擬數據供演示
+                        showBusData(25.0330, 121.5654, destInput, true);
+                    }
+                );
+            } else {
+                status.innerText = "您的裝置不支援定位功能。";
+                btn.disabled = false;
+            }
+        }
+
+        function handleLocError(error) {
+            const status = document.getElementById('statusMsg');
+            let msg = "定位失敗";
+            switch(error.code) {
+                case error.PERMISSION_DENIED: msg = "您拒絕了定位請求 (使用預設位置)"; break;
+                case error.POSITION_UNAVAILABLE: msg = "無法取得位置資訊"; break;
+                case error.TIMEOUT: msg = "請求超時"; break;
+            }
+            status.innerText = msg;
+        }
+
+        // 顯示公車數據 (核心邏輯)
+        function showBusData(lat, lng, destination, isSimulated = false) {
+            const status = document.getElementById('statusMsg');
+            const btn = document.getElementById('searchBtn');
+            const resultSection = document.getElementById('resultSection');
+            const busList = document.getElementById('busList');
+            const locationText = document.getElementById('currentLocationText');
+            const destText = document.getElementById('destText');
+
+            // 模擬 API 延遲，讓體驗更真實
+            setTimeout(() => {
+                // 更新 UI 文字
+                status.classList.add('hidden');
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+                resultSection.classList.remove('hidden');
+                
+                locationText.innerText = isSimulated ? "模擬位置 (台北)" : `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+                destText.innerText = destination;
+
+                // 產生班次表
+                renderBusCards(busList);
+
+                // 重新初始化新加入 DOM 的圖標
+                lucide.createIcons();
+
+            }, 1500);
+        }
+
+        function renderBusCards(container) {
+            container.innerHTML = '';
+            const now = new Date();
+            
+            // 產生過去 1 小時到未來 1 小時的時間點
+            // 為了演示，我們生成約 6-8 班車
+            let buses = [];
+            
+            // 產生過去的班次
+            for(let i=0; i<3; i++) {
+                let minsAgo = Math.floor(Math.random() * 50) + 10; // 10~60分前
+                let time = new Date(now.getTime() - minsAgo * 60000);
+                buses.push({
+                    time: time,
+                    route: mockRoutes[Math.floor(Math.random() * mockRoutes.length)],
+                    status: 'past',
+                    diff: -minsAgo
+                });
+            }
+
+            // 產生未來的班次
+            for(let i=0; i<4; i++) {
+                let minsLater = Math.floor(Math.random() * 60) + 2; // 2~62分後
+                let time = new Date(now.getTime() + minsLater * 60000);
+                buses.push({
+                    time: time,
+                    route: mockRoutes[Math.floor(Math.random() * mockRoutes.length)],
+                    status: 'future',
+                    diff: minsLater
+                });
+            }
+
+            // 排序
+            buses.sort((a, b) => a.time - b.time);
+
+            // 渲染 HTML
+            buses.forEach((bus, index) => {
+                const isPast = bus.status === 'past';
+                const timeStr = bus.time.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+                
+                // 樣式邏輯
+                const cardBg = isPast ? 'bg-gray-100' : 'bg-white';
+                const textColor = isPast ? 'text-gray-400' : 'text-[#5F5F5F]';
+                const timeColor = isPast ? 'text-gray-400' : 'text-[#8DA399]';
+                const opacity = isPast ? 'opacity-60' : 'opacity-100';
+                const icon = isPast ? 'check-circle-2' : 'clock';
+                
+                // 特殊標記：下一班車 (未來的第一班)
+                let badge = '';
+                if (!isPast && buses.findIndex(b => b === bus) === buses.filter(b => b.status === 'past').length) {
+                    badge = `<span class="absolute -top-2 -right-2 bg-[#D8C3C3] text-white text-[10px] px-2 py-1 rounded-full shadow-sm">即將進站</span>`;
+                }
+
+                const html = `
+                    <div class="relative flex items-center justify-between p-4 rounded-2xl ${cardBg} ${opacity} shadow-sm border border-transparent hover:border-[#D8C3C3] transition-all duration-300 fade-in" style="animation-delay: ${index * 0.1}s;">
+                        ${badge}
+                        <div class="flex items-center gap-4">
+                            <div class="flex flex-col items-center justify-center w-12">
+                                <span class="text-lg font-bold ${timeColor}">${timeStr}</span>
+                                <span class="text-[10px] text-gray-400">${isPast ? '已離站' : bus.diff + '分後'}</span>
+                            </div>
+                            <div class="h-8 w-[1px] bg-gray-200"></div>
+                            <div>
+                                <h3 class="font-medium ${textColor}">${bus.route}</h3>
+                                <p class="text-xs text-gray-400 flex items-center gap-1">
+                                    往 <span class="truncate max-w-[100px]">${document.getElementById('destinationInput').value}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <i data-lucide="${icon}" class="w-5 h-5 ${isPast ? 'text-gray-300' : 'text-[#8DA399]'}"></i>
+                    </div>
+                `;
+                container.insertAdjacentHTML('beforeend', html);
+            });
+        }
+    </script>
+</body>
+</html>
